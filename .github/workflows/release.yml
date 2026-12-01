@@ -33,15 +33,15 @@ jobs:
         uses: actions/setup-go@v2
         with:
           go-version-file: 'go.mod'
-      # Installation token from the ops-release-actions-gh-app GitHub App with
+      # Installation token from the ops-actions-gh-app GitHub App with
       # read-only contents access to the RafaySystems repos it is installed on,
       # used to download the private Go modules (rafay-common, rctl, edge-common, ...).
       - name: Generate GitHub App token
         id: app-token
         uses: actions/create-github-app-token@v2
         with:
-          app-id: ${{ secrets.OPS_RELEASE_ACTIONS_GH_APP_ID }}
-          private-key: ${{ secrets.OPS_RELEASE_ACTIONS_GH_APP_PRIVATE_KEY }}
+          app-id: ${{ secrets.OPS_ACTIONS_GH_APP_ID }}
+          private-key: ${{ secrets.OPS_ACTIONS_GH_APP_PRIVATE_KEY }}
           owner: RafaySystems
           permission-contents: read
       - name: Granting private modules access

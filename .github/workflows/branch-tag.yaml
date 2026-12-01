@@ -15,10 +15,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+    # Installation token from the ops-release-actions-gh-app GitHub App with only
+    # contents:write. Unlike GITHUB_TOKEN, pushes made with an App token still
+    # trigger other workflows (e.g. release.yml on v* tags).
+    - name: Generate GitHub App token
+      id: app-token
+      uses: actions/create-github-app-token@v2
+      with:
+        app-id: ${{ secrets.OPS_RELEASE_ACTIONS_GH_APP_ID }}
+        private-key: ${{ secrets.OPS_RELEASE_ACTIONS_GH_APP_PRIVATE_KEY }}
+        permission-contents: write
+
     - name: Checkout PR Branch
       uses: actions/checkout@v4  # This action checks out the branch associated with the PR
       with:
-        token: ${{ secrets.JENKINS_PAT }}
+        token: ${{ steps.app-token.outputs.token }}
 
     - name: Set Git config
       run: |

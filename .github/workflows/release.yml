@@ -19,6 +19,8 @@ env:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # GoReleaser uses GITHUB_TOKEN to create the GitHub release
     steps:
       -
         name: Checkout
@@ -31,12 +33,21 @@ jobs:
         uses: actions/setup-go@v2
         with:
           go-version-file: 'go.mod'
+      # Installation token from the ops-actions-gh-app GitHub App with
+      # read-only contents access to the RafaySystems repos it is installed on,
+      # used to download the private Go modules (rafay-common, rctl, edge-common, ...).
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.OPS_ACTIONS_GH_APP_ID }}
+          private-key: ${{ secrets.OPS_ACTIONS_GH_APP_PRIVATE_KEY }}
+          owner: RafaySystems
+          permission-contents: read
       - name: Granting private modules access
         env:
-          TOKEN: ${{ secrets.RCTL_GO_MODULES_TOKEN }}
-        #run: |
-        #  git config --global url."https://${{ secrets.RCTL_GO_MODULES_TOKEN }}:x-oauth-basic@github.com/RafaySystems".insteadOf "https://github.com/RafaySystems"
-        run: git config --global url."https://stephan-rafay:${TOKEN}@github.com".insteadOf "https://github.com"
+          TOKEN: ${{ steps.app-token.outputs.token }}
+        run: git config --global url."https://x-access-token:${TOKEN}@github.com/RafaySystems".insteadOf "https://github.com/RafaySystems"
       -
         name: Import GPG key
         id: import_gpg

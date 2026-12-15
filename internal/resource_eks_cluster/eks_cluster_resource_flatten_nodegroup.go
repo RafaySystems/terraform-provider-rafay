@@ -192,7 +192,7 @@ func (v *NodeGroupsValue) Flatten(ctx context.Context, in *rafay.NodeGroup, stat
 		v.InstanceName = types.StringValue(in.InstanceName)
 	}
 
-	lbsMap := types.MapNull(types.StringType)
+	lbsMap := nullOrEmptyMapFromState(state.Labels, types.StringType)
 	if len(in.Labels) != 0 {
 		lbs := map[string]attr.Value{}
 		for key, val := range in.Labels {
@@ -305,7 +305,7 @@ func (v *NodeGroupsValue) Flatten(ctx context.Context, in *rafay.NodeGroup, stat
 	}
 	v.AsgMetricsCollection = asgMetricsCollection
 
-	taints := types.SetNull(TaintsValue{}.Type(ctx))
+	taints := nullOrEmptySetFromState(state.Taints, TaintsValue{}.Type(ctx))
 	if len(in.Taints) > 0 {
 		stTaints := []TaintsValue{}
 		if !state.Taints.IsNull() {

@@ -186,7 +186,7 @@ func (v *NodeGroupsMapValue) Flatten(ctx context.Context, in *rafay.NodeGroup, s
 		v.InstanceName = types.StringValue(in.InstanceName)
 	}
 
-	lbsMap := types.MapNull(types.StringType)
+	lbsMap := nullOrEmptyMapFromState(state.Labels, types.StringType)
 	if len(in.Labels) != 0 {
 		lbs := map[string]attr.Value{}
 		for key, val := range in.Labels {
@@ -331,7 +331,7 @@ func (v *NodeGroupsMapValue) Flatten(ctx context.Context, in *rafay.NodeGroup, s
 		v.Taints6, d = types.SetValue(TaintsValue{}.Type(ctx), taintsList)
 		diags = append(diags, d...)
 	} else {
-		v.Taints6 = types.SetNull(TaintsValue{}.Type(ctx))
+		v.Taints6 = nullOrEmptySetFromState(state.Taints6, TaintsValue{}.Type(ctx))
 	}
 
 	if in.UpdateConfig != nil {

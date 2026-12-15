@@ -148,7 +148,7 @@ func (v *ManagedNodegroupsValue) Flatten(ctx context.Context, in *rafay.ManagedN
 		v.InstanceName = types.StringValue(in.InstanceName)
 	}
 
-	lbsMap := types.MapNull(types.StringType)
+	lbsMap := nullOrEmptyMapFromState(state.Labels, types.StringType)
 	if len(in.Labels) != 0 {
 		lbs := map[string]attr.Value{}
 		for key, val := range in.Labels {
@@ -253,7 +253,7 @@ func (v *ManagedNodegroupsValue) Flatten(ctx context.Context, in *rafay.ManagedN
 		v.BottleRocket4 = types.ListNull(BottleRocket4Value{}.Type(ctx))
 	}
 
-	taints := types.SetNull(Taints4Value{}.Type(ctx))
+	taints := nullOrEmptySetFromState(state.Taints4, Taints4Value{}.Type(ctx))
 	if len(in.Taints) > 0 {
 		stTaints := []Taints4Value{}
 		if !state.Taints4.IsNull() {

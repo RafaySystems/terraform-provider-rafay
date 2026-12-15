@@ -153,7 +153,7 @@ func (v *ManagedNodegroupsMapValue) Flatten(ctx context.Context, in *rafay.Manag
 		v.Labels, d = types.MapValue(types.StringType, lbs)
 		diags = append(diags, d...)
 	} else {
-		v.Labels = types.MapNull(types.StringType)
+		v.Labels = nullOrEmptyMapFromState(state.Labels, types.StringType)
 	}
 
 	if len(in.Tags) > 0 {
@@ -281,7 +281,7 @@ func (v *ManagedNodegroupsMapValue) Flatten(ctx context.Context, in *rafay.Manag
 		v.Taints5, d = types.SetValue(Taints5Value{}.Type(ctx), taintsList)
 		diags = append(diags, d...)
 	} else {
-		v.Taints5 = types.SetNull(Taints5Value{}.Type(ctx))
+		v.Taints5 = nullOrEmptySetFromState(state.Taints5, Taints5Value{}.Type(ctx))
 	}
 
 	if in.UpdateConfig != nil {

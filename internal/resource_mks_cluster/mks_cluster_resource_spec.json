@@ -199,7 +199,7 @@
 											{
 												"name": "platform_version",
 												"string": {
-													"computed_optional_required": "optional",
+													"computed_optional_required": "computed_optional",
 													"description": "Platform version configuration"
 												}
 											},

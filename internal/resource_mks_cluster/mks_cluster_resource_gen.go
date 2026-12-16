@@ -529,6 +529,7 @@ func MksClusterResourceSchema(ctx context.Context) schema.Schema {
 							},
 							"platform_version": schema.StringAttribute{
 								Optional:            true,
+								Computed:            true,
 								Description:         "Platform version configuration",
 								MarkdownDescription: "Platform version configuration",
 							},

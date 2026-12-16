@@ -947,9 +947,6 @@ func (v ConfigValue) FromHub(ctx context.Context, hub *infrapb.MksV3ConfigObject
 	}
 	if hub.PlatformVersion != "" {
 		v.PlatformVersion = types.StringValue(hub.PlatformVersion)
-	} else if v.PlatformVersion.IsUnknown() {
-		// platform_version is computed: never leave it unknown after apply
-		v.PlatformVersion = types.StringNull()
 	}
 
 	v.InstallerTtl = types.Int64Value(hub.InstallerTtl)

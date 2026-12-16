@@ -328,10 +328,10 @@ func (v *NodeGroupsMapValue) Flatten(ctx context.Context, in *rafay.NodeGroup, s
 			diags = append(diags, d...)
 			taintsList = append(taintsList, taint)
 		}
-		v.Taints6, d = types.SetValue(TaintsValue{}.Type(ctx), taintsList)
+		v.Taints6, d = types.SetValue(Taints6Value{}.Type(ctx), taintsList)
 		diags = append(diags, d...)
 	} else {
-		v.Taints6 = nullOrEmptySetFromState(state.Taints6, TaintsValue{}.Type(ctx))
+		v.Taints6 = nullOrEmptySetFromState(state.Taints6, Taints6Value{}.Type(ctx))
 	}
 
 	if in.UpdateConfig != nil {

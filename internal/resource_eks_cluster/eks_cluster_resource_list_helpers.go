@@ -1,8 +1,23 @@
 package resource_eks_cluster
 
 import (
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
+
+func nullOrEmptyMapFromState(state types.Map, elemType attr.Type) types.Map {
+	if !state.IsNull() && !state.IsUnknown() && len(state.Elements()) == 0 {
+		return types.MapValueMust(elemType, map[string]attr.Value{})
+	}
+	return types.MapNull(elemType)
+}
+
+func nullOrEmptySetFromState(state types.Set, elemType attr.Type) types.Set {
+	if !state.IsNull() && !state.IsUnknown() && len(state.Elements()) == 0 {
+		return types.SetValueMust(elemType, []attr.Value{})
+	}
+	return types.SetNull(elemType)
+}
 
 func indexOfString(item string, list []string) int {
 	for i, v := range list {

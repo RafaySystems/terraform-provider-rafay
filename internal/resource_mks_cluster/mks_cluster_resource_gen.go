@@ -5,6 +5,7 @@ package resource_mks_cluster
 import (
 	"context"
 	"fmt"
+	"github.com/RafaySystems/terraform-provider-rafay/internal/resource_mks_cluster/mksstringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -15,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 )
 
 func MksClusterResourceSchema(ctx context.Context) schema.Schema {
@@ -528,8 +530,11 @@ func MksClusterResourceSchema(ctx context.Context) schema.Schema {
 								MarkdownDescription: "OIDC configuration for MKS cluster",
 							},
 							"platform_version": schema.StringAttribute{
-								Optional:            true,
-								Computed:            true,
+								Optional: true,
+								Computed: true,
+								PlanModifiers: []planmodifier.String{
+									mksstringplanmodifier.UseStateOrNullForUnknown(),
+								},
 								Description:         "Platform version configuration",
 								MarkdownDescription: "Platform version configuration",
 							},

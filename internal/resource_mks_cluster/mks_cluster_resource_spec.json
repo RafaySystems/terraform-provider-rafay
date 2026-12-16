@@ -200,6 +200,18 @@
 												"name": "platform_version",
 												"string": {
 													"computed_optional_required": "computed_optional",
+													"plan_modifiers": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/RafaySystems/terraform-provider-rafay/internal/resource_mks_cluster/mksstringplanmodifier"
+																	}
+																],
+																"schema_definition": "mksstringplanmodifier.UseStateOrNullForUnknown()"
+															}
+														}
+													],
 													"description": "Platform version configuration"
 												}
 											},

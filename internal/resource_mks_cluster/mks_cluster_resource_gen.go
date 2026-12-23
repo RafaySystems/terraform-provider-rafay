@@ -5,10 +5,14 @@ package resource_mks_cluster
 import (
 	"context"
 	"fmt"
+	"github.com/RafaySystems/terraform-provider-rafay/internal/optionaladdons"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -80,11 +84,17 @@ func MksClusterResourceSchema(ctx context.Context) schema.Schema {
 							"name": schema.StringAttribute{
 								Required: true,
 							},
-							"optional_addons": schema.SetAttribute{
+							"optional_addons": schema.ListAttribute{
 								ElementType:         types.StringType,
 								Optional:            true,
 								Description:         "Names of the blueprint's optional add-ons to deploy on this cluster",
 								MarkdownDescription: "Names of the blueprint's optional add-ons to deploy on this cluster",
+								PlanModifiers: []planmodifier.List{
+									optionaladdons.IgnoreOrder(),
+								},
+								Validators: []validator.List{
+									listvalidator.UniqueValues(),
+								},
 							},
 							"version": schema.StringAttribute{
 								Optional:            true,
@@ -2160,12 +2170,12 @@ func (t BlueprintType) ValueFromObject(ctx context.Context, in basetypes.ObjectV
 		return nil, diags
 	}
 
-	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.SetValue)
+	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.ListValue)
 
 	if !ok {
 		diags.AddError(
 			"Attribute Wrong Type",
-			fmt.Sprintf(`optional_addons expected to be basetypes.SetValue, was: %T`, optionalAddonsAttribute))
+			fmt.Sprintf(`optional_addons expected to be basetypes.ListValue, was: %T`, optionalAddonsAttribute))
 	}
 
 	versionAttribute, ok := attributes["version"]
@@ -2289,12 +2299,12 @@ func NewBlueprintValue(attributeTypes map[string]attr.Type, attributes map[strin
 		return NewBlueprintValueUnknown(), diags
 	}
 
-	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.SetValue)
+	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.ListValue)
 
 	if !ok {
 		diags.AddError(
 			"Attribute Wrong Type",
-			fmt.Sprintf(`optional_addons expected to be basetypes.SetValue, was: %T`, optionalAddonsAttribute))
+			fmt.Sprintf(`optional_addons expected to be basetypes.ListValue, was: %T`, optionalAddonsAttribute))
 	}
 
 	versionAttribute, ok := attributes["version"]
@@ -2396,7 +2406,7 @@ var _ basetypes.ObjectValuable = BlueprintValue{}
 
 type BlueprintValue struct {
 	Name           basetypes.StringValue `tfsdk:"name"`
-	OptionalAddons basetypes.SetValue    `tfsdk:"optional_addons"`
+	OptionalAddons basetypes.ListValue   `tfsdk:"optional_addons"`
 	Version        basetypes.StringValue `tfsdk:"version"`
 	state          attr.ValueState
 }
@@ -2408,7 +2418,7 @@ func (v BlueprintValue) ToTerraformValue(ctx context.Context) (tftypes.Value, er
 	var err error
 
 	attrTypes["name"] = basetypes.StringType{}.TerraformType(ctx)
-	attrTypes["optional_addons"] = basetypes.SetType{
+	attrTypes["optional_addons"] = basetypes.ListType{
 		ElemType: types.StringType,
 	}.TerraformType(ctx)
 	attrTypes["version"] = basetypes.StringType{}.TerraformType(ctx)
@@ -2472,22 +2482,22 @@ func (v BlueprintValue) String() string {
 func (v BlueprintValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
-	var optionalAddonsVal basetypes.SetValue
+	var optionalAddonsVal basetypes.ListValue
 	switch {
 	case v.OptionalAddons.IsUnknown():
-		optionalAddonsVal = types.SetUnknown(types.StringType)
+		optionalAddonsVal = types.ListUnknown(types.StringType)
 	case v.OptionalAddons.IsNull():
-		optionalAddonsVal = types.SetNull(types.StringType)
+		optionalAddonsVal = types.ListNull(types.StringType)
 	default:
 		var d diag.Diagnostics
-		optionalAddonsVal, d = types.SetValue(types.StringType, v.OptionalAddons.Elements())
+		optionalAddonsVal, d = types.ListValue(types.StringType, v.OptionalAddons.Elements())
 		diags.Append(d...)
 	}
 
 	if diags.HasError() {
 		return types.ObjectUnknown(map[string]attr.Type{
 			"name": basetypes.StringType{},
-			"optional_addons": basetypes.SetType{
+			"optional_addons": basetypes.ListType{
 				ElemType: types.StringType,
 			},
 			"version": basetypes.StringType{},
@@ -2496,7 +2506,7 @@ func (v BlueprintValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValu
 
 	attributeTypes := map[string]attr.Type{
 		"name": basetypes.StringType{},
-		"optional_addons": basetypes.SetType{
+		"optional_addons": basetypes.ListType{
 			ElemType: types.StringType,
 		},
 		"version": basetypes.StringType{},
@@ -2562,7 +2572,7 @@ func (v BlueprintValue) Type(ctx context.Context) attr.Type {
 func (v BlueprintValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 	return map[string]attr.Type{
 		"name": basetypes.StringType{},
-		"optional_addons": basetypes.SetType{
+		"optional_addons": basetypes.ListType{
 			ElemType: types.StringType,
 		},
 		"version": basetypes.StringType{},

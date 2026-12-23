@@ -5,17 +5,18 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
 
-// The selection is deployed as a set, so the same add-ons in another order,
-// whether reordered in the config or returned so by the API, plan no change,
-// while adding, removing or replacing one still does.
-func TestOptionalAddonsSetDiff(t *testing.T) {
+// The order of the add-ons does not matter, so the same add-ons in another
+// order, whether reordered in the config or returned so by the API, plan no
+// change, while adding, removing or replacing one still does.
+func TestOptionalAddonsDiff(t *testing.T) {
 	r := &schema.Resource{Schema: map[string]*schema.Schema{
 		// as on the AKS and imported cluster resources
-		"optional_addons": {Type: schema.TypeSet, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}},
+		"optional_addons": {Type: schema.TypeList, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}, DiffSuppressFunc: suppressOptionalAddonsOrder},
 		// as in spec.blueprint of the GKE and AKS v3 resources, from the shared list schema
 		"spec": {Type: schema.TypeList, Optional: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 			"blueprint": optionalAddonsBlueprintSchema(&schema.Schema{Type: schema.TypeList, Optional: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{
@@ -62,8 +63,9 @@ func TestOptionalAddonsSetDiff(t *testing.T) {
 }
 
 // Every optional_addons of every SDKv2 cluster resource and data source is a
-// set, including the blueprint blocks copied from the shared list schema.
-func TestOptionalAddonsAreSets(t *testing.T) {
+// list, and every resource ignores its order and rejects duplicates, including
+// the blueprint blocks copied from the shared schema.
+func TestOptionalAddonsSchemas(t *testing.T) {
 	var find func(path string, s map[string]*schema.Schema, found map[string]*schema.Schema)
 	find = func(path string, s map[string]*schema.Schema, found map[string]*schema.Schema) {
 		for k, v := range s {
@@ -75,22 +77,59 @@ func TestOptionalAddonsAreSets(t *testing.T) {
 			}
 		}
 	}
-	for name, s := range map[string]map[string]*schema.Schema{
-		"rafay_aks_cluster":                resourceAKSCluster().Schema,
-		"rafay_import_cluster":             resourceImportCluster().Schema,
-		"rafay_import_cluster data source": dataImportCluster().Schema,
-		"rafay_gke_cluster":                GKEClusterV3Schema(),
-		"rafay_aks_cluster_v3":             aksV3ClusterSchema(),
+	for name, r := range map[string]*schema.Resource{
+		"rafay_aks_cluster":                resourceAKSCluster(),
+		"rafay_import_cluster":             resourceImportCluster(),
+		"rafay_import_cluster data source": dataImportCluster(),
+		"rafay_gke_cluster":                resourceGKEClusterV3(),
+		"rafay_aks_cluster_v3":             resourceAKSClusterV3(),
 	} {
+		isResource := r.CreateContext != nil
 		found := map[string]*schema.Schema{}
-		find("", s, found)
+		find("", r.Schema, found)
 		if len(found) == 0 {
 			t.Errorf("%s: no optional_addons in the schema", name)
 		}
 		for path, v := range found {
-			if v.Type != schema.TypeSet {
-				t.Errorf("%s: %s is %v, want a set", name, path, v.Type)
+			if v.Type != schema.TypeList {
+				t.Errorf("%s: %s is %v, want a list", name, path, v.Type)
 			}
+			if isResource && v.DiffSuppressFunc == nil {
+				t.Errorf("%s: %s does not ignore order", name, path)
+			}
+		}
+		if isResource && r.CustomizeDiff == nil {
+			t.Errorf("%s: duplicates are not rejected", name)
+		}
+	}
+}
+
+func TestDuplicateOptionalAddon(t *testing.T) {
+	str := cty.StringVal
+	block := func(addons cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{"optional_addons": addons})
+	}
+	nested := func(addons cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{"spec": cty.ListVal([]cty.Value{
+			cty.ObjectVal(map[string]cty.Value{"blueprint": cty.ListVal([]cty.Value{block(addons)})}),
+		})})
+	}
+	list := cty.List(cty.String)
+	for name, c := range map[string]struct {
+		config cty.Value
+		dup    bool
+	}{
+		"top level duplicate":  {block(cty.ListVal([]cty.Value{str("a"), str("b"), str("a")})), true},
+		"nested duplicate":     {nested(cty.ListVal([]cty.Value{str("a"), str("a")})), true},
+		"unique":               {nested(cty.ListVal([]cty.Value{str("a"), str("b")})), false},
+		"unset":                {block(cty.NullVal(list)), false},
+		"empty":                {block(cty.ListValEmpty(cty.String)), false},
+		"unknown list":         {block(cty.UnknownVal(list)), false},
+		"unknown and null":     {block(cty.ListVal([]cty.Value{cty.UnknownVal(cty.String), cty.UnknownVal(cty.String), cty.NullVal(cty.String), cty.NullVal(cty.String)})), false},
+		"destroy, null config": {cty.NullVal(cty.Object(map[string]cty.Type{"optional_addons": list})), false},
+	} {
+		if err := duplicateOptionalAddon(c.config); (err != nil) != c.dup {
+			t.Errorf("%s: got %v, want an error: %v", name, err, c.dup)
 		}
 	}
 }
@@ -100,15 +139,13 @@ func TestOptionalAddonsAreSets(t *testing.T) {
 func TestOptionalAddonNames(t *testing.T) {
 	for name, v := range map[string]interface{}{
 		"unset": nil,
-		"empty": schema.NewSet(schema.HashString, nil),
+		"empty": []interface{}{},
 	} {
 		if got := optionalAddonNames(v); got == nil || len(got) != 0 {
 			t.Errorf("%s: got %#v, want an empty non-nil slice", name, got)
 		}
 	}
-	got := optionalAddonNames(schema.NewSet(schema.HashString, []interface{}{"b", "a"}))
-	slices.Sort(got)
-	if !slices.Equal(got, []string{"a", "b"}) {
-		t.Errorf("got %v, want [a b]", got)
+	if got := optionalAddonNames([]interface{}{"b", "a"}); !slices.Equal(got, []string{"b", "a"}) {
+		t.Errorf("got %v, want [b a]", got)
 	}
 }

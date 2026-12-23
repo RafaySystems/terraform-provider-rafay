@@ -40,6 +40,7 @@ func resourceImportCluster() *schema.Resource {
 		ReadContext:   resourceImportClusterRead,
 		UpdateContext: resourceImportClusterUpdate,
 		DeleteContext: resourceImportClusterDelete,
+		CustomizeDiff: optionalAddonsCustomizeDiff,
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(10 * time.Minute),
@@ -66,10 +67,11 @@ func resourceImportCluster() *schema.Resource {
 				Optional: true,
 			},
 			"optional_addons": {
-				Type:        schema.TypeSet,
-				Optional:    true,
-				Elem:        &schema.Schema{Type: schema.TypeString},
-				Description: "Names of the blueprint's optional add-ons to deploy on this cluster. Add-ons marked optional on the blueprint are skipped unless listed here.",
+				Type:             schema.TypeList,
+				Optional:         true,
+				Elem:             &schema.Schema{Type: schema.TypeString},
+				Description:      "Names of the blueprint's optional add-ons to deploy on this cluster. Add-ons marked optional on the blueprint are skipped unless listed here.",
+				DiffSuppressFunc: suppressOptionalAddonsOrder,
 			},
 			"location": {
 				Type:     schema.TypeString,

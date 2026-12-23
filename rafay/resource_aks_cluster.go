@@ -57,6 +57,7 @@ func resourceAKSCluster() *schema.Resource {
 		ReadContext:   resourceAKSClusterRead,
 		UpdateContext: resourceAKSClusterUpdate,
 		DeleteContext: resourceAKSClusterDelete,
+		CustomizeDiff: optionalAddonsCustomizeDiff,
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(100 * time.Minute),
@@ -144,10 +145,11 @@ func clusterAKSClusterSpec() map[string]*schema.Schema {
 			Description: "Blueprint version to be associated with the cluster. Default will be the latest version",
 		},
 		"optional_addons": {
-			Type:        schema.TypeSet,
-			Optional:    true,
-			Elem:        &schema.Schema{Type: schema.TypeString},
-			Description: "Names of the blueprint's optional add-ons to deploy on this cluster. Add-ons marked optional on the blueprint are skipped unless listed here.",
+			Type:             schema.TypeList,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString},
+			Description:      "Names of the blueprint's optional add-ons to deploy on this cluster. Add-ons marked optional on the blueprint are skipped unless listed here.",
+			DiffSuppressFunc: suppressOptionalAddonsOrder,
 		},
 		"cloudprovider": {
 			Type:        schema.TypeString,
@@ -4478,7 +4480,7 @@ func flattenAKSClusterSpec(in *AKSClusterSpec, p []interface{}, rawState cty.Val
 	}
 
 	// read back from the cluster config rather than echoing prior state; an
-	// empty set is the same as unset for SDKv2 sets, so no diff when unset
+	// empty list is the same as unset for SDKv2 lists, so no diff when unset
 	obj["optional_addons"] = toArrayInterface(in.OptionalAddons)
 
 	if len(in.CloudProvider) > 0 {

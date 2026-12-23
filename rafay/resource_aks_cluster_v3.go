@@ -41,8 +41,8 @@ func suppressNoProxyDiff(_, old, new string, _ *schema.ResourceData) bool {
 
 // aksV3ClusterSchema injects DiffSuppressFunc onto no_proxy fields so that
 // whitespace-only differences (e.g. "a, b" vs "a,b") are not treated as drift,
-// and makes the blueprint's optional_addons (in blueprint or blueprint_config)
-// a set so their order is not either.
+// and ignores the order of the blueprint's optional_addons (in blueprint or
+// blueprint_config).
 func aksV3ClusterSchema() map[string]*schema.Schema {
 	s := resource.ClusterSchema.Schema
 	spec, ok := s["spec"]
@@ -80,6 +80,7 @@ func resourceAKSClusterV3() *schema.Resource {
 		ReadContext:   resourceAKSClusterV3Read,
 		UpdateContext: resourceAKSClusterV3Update,
 		DeleteContext: resourceAKSClusterV3Delete,
+		CustomizeDiff: optionalAddonsCustomizeDiff,
 		Importer: &schema.ResourceImporter{
 			State: resourceAKSClusterV3Import,
 		},

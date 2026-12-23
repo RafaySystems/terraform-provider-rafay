@@ -5,13 +5,17 @@ package resource_eks_cluster
 import (
 	"context"
 	"fmt"
+	"github.com/RafaySystems/terraform-provider-rafay/internal/optionaladdons"
 	"github.com/RafaySystems/terraform-provider-rafay/internal/resource_eks_cluster/eksint64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -28,6 +32,9 @@ func EksClusterResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "The ID of the EKS cluster.",
 				MarkdownDescription: "The ID of the EKS cluster.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -102,11 +109,17 @@ func EksClusterResourceSchema(ctx context.Context) schema.Schema {
 										Description:         "Role ARN of the linked account.",
 										MarkdownDescription: "Role ARN of the linked account.",
 									},
-									"optional_addons": schema.SetAttribute{
+									"optional_addons": schema.ListAttribute{
 										ElementType:         types.StringType,
 										Optional:            true,
 										Description:         "Names of the blueprint's optional add-ons to deploy on this cluster.",
 										MarkdownDescription: "Names of the blueprint's optional add-ons to deploy on this cluster.",
+										PlanModifiers: []planmodifier.List{
+											optionaladdons.IgnoreOrder(),
+										},
+										Validators: []validator.List{
+											listvalidator.UniqueValues(),
+										},
 									},
 									"proxy_config": schema.MapAttribute{
 										ElementType:         types.StringType,
@@ -5644,12 +5657,12 @@ func (t SpecType) ValueFromObject(ctx context.Context, in basetypes.ObjectValue)
 		return nil, diags
 	}
 
-	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.SetValue)
+	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.ListValue)
 
 	if !ok {
 		diags.AddError(
 			"Attribute Wrong Type",
-			fmt.Sprintf(`optional_addons expected to be basetypes.SetValue, was: %T`, optionalAddonsAttribute))
+			fmt.Sprintf(`optional_addons expected to be basetypes.ListValue, was: %T`, optionalAddonsAttribute))
 	}
 
 	proxyConfigAttribute, ok := attributes["proxy_config"]
@@ -5925,12 +5938,12 @@ func NewSpecValue(attributeTypes map[string]attr.Type, attributes map[string]att
 		return NewSpecValueUnknown(), diags
 	}
 
-	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.SetValue)
+	optionalAddonsVal, ok := optionalAddonsAttribute.(basetypes.ListValue)
 
 	if !ok {
 		diags.AddError(
 			"Attribute Wrong Type",
-			fmt.Sprintf(`optional_addons expected to be basetypes.SetValue, was: %T`, optionalAddonsAttribute))
+			fmt.Sprintf(`optional_addons expected to be basetypes.ListValue, was: %T`, optionalAddonsAttribute))
 	}
 
 	proxyConfigAttribute, ok := attributes["proxy_config"]
@@ -6099,7 +6112,7 @@ type SpecValue struct {
 	CniParams                 basetypes.ListValue   `tfsdk:"cni_params"`
 	CniProvider               basetypes.StringValue `tfsdk:"cni_provider"`
 	CrossAccountRoleArn       basetypes.StringValue `tfsdk:"cross_account_role_arn"`
-	OptionalAddons            basetypes.SetValue    `tfsdk:"optional_addons"`
+	OptionalAddons            basetypes.ListValue   `tfsdk:"optional_addons"`
 	ProxyConfig               basetypes.MapValue    `tfsdk:"proxy_config"`
 	Sharing                   basetypes.ListValue   `tfsdk:"sharing"`
 	SystemComponentsPlacement basetypes.ListValue   `tfsdk:"system_components_placement"`
@@ -6121,7 +6134,7 @@ func (v SpecValue) ToTerraformValue(ctx context.Context) (tftypes.Value, error) 
 	}.TerraformType(ctx)
 	attrTypes["cni_provider"] = basetypes.StringType{}.TerraformType(ctx)
 	attrTypes["cross_account_role_arn"] = basetypes.StringType{}.TerraformType(ctx)
-	attrTypes["optional_addons"] = basetypes.SetType{
+	attrTypes["optional_addons"] = basetypes.ListType{
 		ElemType: types.StringType,
 	}.TerraformType(ctx)
 	attrTypes["proxy_config"] = basetypes.MapType{
@@ -6345,15 +6358,15 @@ func (v SpecValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 		)
 	}
 
-	var optionalAddonsVal basetypes.SetValue
+	var optionalAddonsVal basetypes.ListValue
 	switch {
 	case v.OptionalAddons.IsUnknown():
-		optionalAddonsVal = types.SetUnknown(types.StringType)
+		optionalAddonsVal = types.ListUnknown(types.StringType)
 	case v.OptionalAddons.IsNull():
-		optionalAddonsVal = types.SetNull(types.StringType)
+		optionalAddonsVal = types.ListNull(types.StringType)
 	default:
 		var d diag.Diagnostics
-		optionalAddonsVal, d = types.SetValue(types.StringType, v.OptionalAddons.Elements())
+		optionalAddonsVal, d = types.ListValue(types.StringType, v.OptionalAddons.Elements())
 		diags.Append(d...)
 	}
 
@@ -6367,7 +6380,7 @@ func (v SpecValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 			},
 			"cni_provider":           basetypes.StringType{},
 			"cross_account_role_arn": basetypes.StringType{},
-			"optional_addons": basetypes.SetType{
+			"optional_addons": basetypes.ListType{
 				ElemType: types.StringType,
 			},
 			"proxy_config": basetypes.MapType{
@@ -6405,7 +6418,7 @@ func (v SpecValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 			},
 			"cni_provider":           basetypes.StringType{},
 			"cross_account_role_arn": basetypes.StringType{},
-			"optional_addons": basetypes.SetType{
+			"optional_addons": basetypes.ListType{
 				ElemType: types.StringType,
 			},
 			"proxy_config": basetypes.MapType{
@@ -6430,7 +6443,7 @@ func (v SpecValue) ToObjectValue(ctx context.Context) (basetypes.ObjectValue, di
 		},
 		"cni_provider":           basetypes.StringType{},
 		"cross_account_role_arn": basetypes.StringType{},
-		"optional_addons": basetypes.SetType{
+		"optional_addons": basetypes.ListType{
 			ElemType: types.StringType,
 		},
 		"proxy_config": basetypes.MapType{
@@ -6552,7 +6565,7 @@ func (v SpecValue) AttributeTypes(ctx context.Context) map[string]attr.Type {
 		},
 		"cni_provider":           basetypes.StringType{},
 		"cross_account_role_arn": basetypes.StringType{},
-		"optional_addons": basetypes.SetType{
+		"optional_addons": basetypes.ListType{
 			ElemType: types.StringType,
 		},
 		"proxy_config": basetypes.MapType{

@@ -31,6 +31,7 @@ func resourceGKEClusterV3() *schema.Resource {
 		ReadContext:   resourceGKEClusterV3Read,
 		UpdateContext: resourceGKEClusterV3Update,
 		DeleteContext: resourceGKEClusterV3Delete,
+		CustomizeDiff: optionalAddonsCustomizeDiff,
 		Importer: &schema.ResourceImporter{
 			State: resourceGKEClusterV3Import,
 		},

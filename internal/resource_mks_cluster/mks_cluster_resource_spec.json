@@ -105,7 +105,31 @@
 											},
 											{
 												"name": "optional_addons",
-												"set": {
+												"list": {
+													"plan_modifiers": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/RafaySystems/terraform-provider-rafay/internal/optionaladdons"
+																	}
+																],
+																"schema_definition": "optionaladdons.IgnoreOrder()"
+															}
+														}
+													],
+													"validators": [
+														{
+															"custom": {
+																"imports": [
+																	{
+																		"path": "github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+																	}
+																],
+																"schema_definition": "listvalidator.UniqueValues()"
+															}
+														}
+													],
 													"computed_optional_required": "optional",
 													"element_type": {
 														"string": {}
